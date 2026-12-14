@@ -26,8 +26,8 @@
     "clean_height": 5,
     "snow_threshold": 3.0,
     "throw_snow": true,
-    "angry_duration": 1.0,
-    "angry_cooldown": 5.0,
+    "angry_duration": 2.0,
+    "angry_cooldown": 8.0,
     "gesture_speed": 6.0,
     "avalanche_trigger": 5.0,
     "rant_chance": 0.12,
@@ -37,6 +37,6 @@
     "handle_color": "#C68B59",
     "shovel_color": "#B8C7D1",
     "angry_color": "#FF6B6B",
-    "exclamations": ["Щщс", "Суык ска", "мал нах", "ептваю", "ну нахуй"]
+    "exclamations": ["Щщс, мына қар бітпейді ғой!", "Шешеңді, тағы қар жауып жатыр!", "Ема, нахуй тазалап жүрмін өзі?", "Щщс, боран заебал ғой!", "Қотақ, бес минутта қайта көміп тастады!", "Мә, шешеңді, қолым тоңып кетті!", "Болды, бля, үйге кірдім.", "Щщс, көктемге дейін жата берсін!"]
   }
 }
