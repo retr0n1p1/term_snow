@@ -1,0 +1,21 @@
+{
+  "fps": 20,
+  "flakes": {
+    "symbols": ["*", "·", "•"],
+    "fall_speed": 6.0,
+    "fall_speed_variance": 0.3,
+    "horizontal_drift": 1.8,
+    "drift_change_frequency": 0.8,
+    "spawn_rate": 0.35,
+    "max_flakes": 120,
+    "color": "#E6F2FF"
+  },
+  "snow_caps": {
+    "max_height": 30,
+    "accumulation_speed": 3.0,
+    "color": "#FFFFFF",
+    "rounding": 5,
+    "fall_speed": 3.0,
+    "melt_rate": 0.001
+  }
+}
