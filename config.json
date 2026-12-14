@@ -17,5 +17,26 @@
     "rounding": 5,
     "fall_speed": 3.0,
     "melt_rate": 0.001
+  },
+  "shoveler": {
+    "enabled": true,
+    "walk_speed": 7.0,
+    "shovel_speed": 2.8,
+    "scoop_amount": 8.0,
+    "clean_height": 5,
+    "snow_threshold": 3.0,
+    "throw_snow": true,
+    "angry_duration": 1.0,
+    "angry_cooldown": 5.0,
+    "gesture_speed": 6.0,
+    "avalanche_trigger": 5.0,
+    "rant_chance": 0.12,
+    "color": "#FFD166",
+    "hat_color": "#E63946",
+    "pants_color": "#3D5A80",
+    "handle_color": "#C68B59",
+    "shovel_color": "#B8C7D1",
+    "angry_color": "#FF6B6B",
+    "exclamations": ["Щщс", "Суык ска", "мал нах", "ептваю", "ну нахуй"]
   }
 }

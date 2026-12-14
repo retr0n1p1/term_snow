@@ -187,6 +187,75 @@ Config Config::load(const std::string& explicit_path) {
                 cfg.snow_caps.melt_rate = std::clamp(c["melt_rate"].get<float>(), 0.0f, 10.0f);
             }
         }
+
+        if (j.contains("shoveler") && j["shoveler"].is_object()) {
+            const auto& s = j["shoveler"];
+            if (s.contains("enabled") && s["enabled"].is_boolean()) {
+                cfg.shoveler.enabled = s["enabled"].get<bool>();
+            }
+            if (s.contains("walk_speed") && s["walk_speed"].is_number()) {
+                cfg.shoveler.walk_speed = std::clamp(s["walk_speed"].get<float>(), 0.5f, 40.0f);
+            }
+            if (s.contains("shovel_speed") && s["shovel_speed"].is_number()) {
+                cfg.shoveler.shovel_speed = std::clamp(s["shovel_speed"].get<float>(), 0.2f, 15.0f);
+            }
+            if (s.contains("scoop_amount") && s["scoop_amount"].is_number()) {
+                cfg.shoveler.scoop_amount = std::clamp(s["scoop_amount"].get<float>(), 0.5f, 32.0f);
+            }
+            if (s.contains("clean_height") && s["clean_height"].is_number_integer()) {
+                cfg.shoveler.clean_height = std::clamp(s["clean_height"].get<int>(), 1, 16);
+            }
+            if (s.contains("snow_threshold") && s["snow_threshold"].is_number()) {
+                cfg.shoveler.snow_threshold = std::clamp(s["snow_threshold"].get<float>(), 0.1f, 8.0f);
+            }
+            if (s.contains("throw_snow") && s["throw_snow"].is_boolean()) {
+                cfg.shoveler.throw_snow = s["throw_snow"].get<bool>();
+            }
+            if (s.contains("angry_duration") && s["angry_duration"].is_number()) {
+                cfg.shoveler.angry_duration = std::clamp(s["angry_duration"].get<float>(), 0.2f, 15.0f);
+            }
+            if (s.contains("angry_cooldown") && s["angry_cooldown"].is_number()) {
+                cfg.shoveler.angry_cooldown = std::clamp(s["angry_cooldown"].get<float>(), 0.0f, 60.0f);
+            }
+            if (s.contains("gesture_speed") && s["gesture_speed"].is_number()) {
+                cfg.shoveler.gesture_speed = std::clamp(s["gesture_speed"].get<float>(), 0.5f, 30.0f);
+            }
+            if (s.contains("avalanche_trigger") && s["avalanche_trigger"].is_number()) {
+                cfg.shoveler.avalanche_trigger = std::clamp(s["avalanche_trigger"].get<float>(), 0.1f, 50.0f);
+            }
+            if (s.contains("rant_chance") && s["rant_chance"].is_number()) {
+                cfg.shoveler.rant_chance = std::clamp(s["rant_chance"].get<float>(), 0.0f, 1.0f);
+            }
+            if (s.contains("color") && s["color"].is_string()) {
+                cfg.shoveler.color = parseColor(s["color"].get<std::string>(), cfg.shoveler.color);
+            }
+            if (s.contains("hat_color") && s["hat_color"].is_string()) {
+                cfg.shoveler.hat_color = parseColor(s["hat_color"].get<std::string>(), cfg.shoveler.hat_color);
+            }
+            if (s.contains("pants_color") && s["pants_color"].is_string()) {
+                cfg.shoveler.pants_color = parseColor(s["pants_color"].get<std::string>(), cfg.shoveler.pants_color);
+            }
+            if (s.contains("handle_color") && s["handle_color"].is_string()) {
+                cfg.shoveler.handle_color = parseColor(s["handle_color"].get<std::string>(), cfg.shoveler.handle_color);
+            }
+            if (s.contains("shovel_color") && s["shovel_color"].is_string()) {
+                cfg.shoveler.shovel_color = parseColor(s["shovel_color"].get<std::string>(), cfg.shoveler.shovel_color);
+            }
+            if (s.contains("angry_color") && s["angry_color"].is_string()) {
+                cfg.shoveler.angry_color = parseColor(s["angry_color"].get<std::string>(), cfg.shoveler.angry_color);
+            }
+            if (s.contains("exclamations") && s["exclamations"].is_array()) {
+                std::vector<std::string> excls;
+                for (const auto& item : s["exclamations"]) {
+                    if (item.is_string() && !item.get<std::string>().empty()) {
+                        excls.push_back(item.get<std::string>());
+                    }
+                }
+                if (!excls.empty()) {
+                    cfg.shoveler.exclamations = std::move(excls);
+                }
+            }
+        }
     } catch (const std::exception& e) {
         std::cerr << "snowterm: warning: failed to parse config '" << path
                   << "': " << e.what() << ", using defaults\n";

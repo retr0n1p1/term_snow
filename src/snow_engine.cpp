@@ -29,6 +29,7 @@ SnowEngine::SnowEngine(int rows, int cols, const Config& config)
       cols_(std::max(1, cols)),
       config_(config),
       snow_(static_cast<size_t>(rows_ * cols_), 0.0f),
+      falling_snow_col_(static_cast<size_t>(cols_), 0.0f),
       rng_(std::random_device{}()) {
 }
 
@@ -49,6 +50,7 @@ void SnowEngine::resize(int rows, int cols) {
     snow_ = std::move(next);
     rows_ = new_rows;
     cols_ = new_cols;
+    falling_snow_col_.assign(static_cast<size_t>(cols_), 0.0f);
 
     flakes_.erase(
         std::remove_if(flakes_.begin(), flakes_.end(), [this](const Flake& f) {
@@ -60,7 +62,77 @@ void SnowEngine::resize(int rows, int cols) {
 
 void SnowEngine::clear() {
     std::fill(snow_.begin(), snow_.end(), 0.0f);
+    std::fill(falling_snow_col_.begin(), falling_snow_col_.end(), 0.0f);
     flakes_.clear();
+}
+
+float SnowEngine::columnSnowInBottom(int col, int clean_height, const std::vector<uint8_t>& text_mask) const {
+    if (col < 0 || col >= cols_ || static_cast<int>(text_mask.size()) != rows_ * cols_) {
+        return 0.0f;
+    }
+    int min_row = std::max(0, rows_ - std::max(1, clean_height));
+    float total = 0.0f;
+    for (int r = rows_ - 1; r >= min_row; --r) {
+        if (isText(text_mask, r, col)) break;
+        total += snow_[idx(r, col)];
+    }
+    return total;
+}
+
+float SnowEngine::scoopBottomSnow(int col, int clean_height, float amount, const std::vector<uint8_t>& text_mask) {
+    if (col < 0 || col >= cols_ || amount <= kEps || static_cast<int>(text_mask.size()) != rows_ * cols_) {
+        return 0.0f;
+    }
+    int min_row = std::max(0, rows_ - std::max(1, clean_height));
+
+    // Find highest reachable row before hitting text
+    int top_reachable = rows_ - 1;
+    for (int r = rows_ - 1; r >= min_row; --r) {
+        if (isText(text_mask, r, col)) break;
+        top_reachable = r;
+    }
+    if (isText(text_mask, rows_ - 1, col)) return 0.0f;
+
+    float remaining = amount;
+    float scooped = 0.0f;
+    // Remove from top of the bottom snow pile downward so no snow floats awkwardly
+    for (int r = top_reachable; r <= rows_ - 1 && remaining > kEps; ++r) {
+        float& cell = snow_[idx(r, col)];
+        if (cell <= kEps) continue;
+        float take = std::min(remaining, cell);
+        cell -= take;
+        if (cell < kEps) cell = 0.0f;
+        remaining -= take;
+        scooped += take;
+    }
+    return scooped;
+}
+
+float SnowEngine::fallingSnowVolume(int col_min, int col_max) const {
+    if (falling_snow_col_.empty()) return 0.0f;
+    int lo = std::clamp(col_min, 0, cols_ - 1);
+    int hi = std::clamp(col_max, 0, cols_ - 1);
+    float total = 0.0f;
+    for (int c = lo; c <= hi; ++c) {
+        total += falling_snow_col_[static_cast<size_t>(c)];
+    }
+    return total;
+}
+
+void SnowEngine::resetFallingSnow() {
+    std::fill(falling_snow_col_.begin(), falling_snow_col_.end(), 0.0f);
+}
+
+int SnowEngine::countFlakesInRect(int row_min, int row_max, int col_min, int col_max) const {
+    int count = 0;
+    for (const auto& f : flakes_) {
+        int r = static_cast<int>(std::floor(f.y));
+        int c = static_cast<int>(std::floor(f.x));
+        if (r >= row_min && r <= row_max && c >= col_min && c <= col_max) {
+            ++count;
+        }
+    }
+    return count;
 }
 
 int SnowEngine::snowLevel(int row, int col) const {
@@ -208,6 +280,7 @@ void SnowEngine::handleScrollEvents(const std::vector<uint8_t>& mask,
                         float space = kCellMaxSnow - snow_[idx(r + 1, c)];
                         float put = std::min(amount, space);
                         snow_[idx(r + 1, c)] += put;
+                        falling_snow_col_[static_cast<size_t>(c)] += put;
                         if (amount - put > 1.0f && randRange(0.0f, 1.0f) < 0.35f) {
                             spawnDetachedFlake(r + 1, c);
                         }
@@ -442,6 +515,7 @@ void SnowEngine::applyGravity(float dt, const std::vector<uint8_t>& mask) {
                 snow_[idx(r, c)] -= transfer;
                 if (snow_[idx(r, c)] < kEps) snow_[idx(r, c)] = 0.0f;
                 snow_[idx(r + 1, c)] += transfer;
+                falling_snow_col_[static_cast<size_t>(c)] += transfer;
             }
         }
     }

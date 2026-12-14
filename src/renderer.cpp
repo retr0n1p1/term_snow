@@ -12,7 +12,8 @@ Renderer::Renderer(int rows, int cols, const Config& config)
       cols_(std::max(1, cols)),
       config_(config),
       prev_frame_(static_cast<size_t>(rows_ * cols_)),
-      curr_frame_(static_cast<size_t>(rows_ * cols_)) {
+      curr_frame_(static_cast<size_t>(rows_ * cols_)),
+      text_cells_(static_cast<size_t>(rows_ * cols_), 0) {
     out_buf_.reserve(static_cast<size_t>(rows_ * cols_ * 16));
 }
 
@@ -21,6 +22,7 @@ void Renderer::resize(int rows, int cols) {
     cols_ = std::max(1, cols);
     prev_frame_.assign(static_cast<size_t>(rows_ * cols_), RenderedCell{});
     curr_frame_.assign(static_cast<size_t>(rows_ * cols_), RenderedCell{});
+    text_cells_.assign(static_cast<size_t>(rows_ * cols_), 0);
     force_full_ = true;
 }
 
@@ -104,7 +106,7 @@ void Renderer::appendMouseMode(std::string& buf, int mode) const {
     }
 }
 
-void Renderer::render(VTermScreenWrapper& vterm, const SnowEngine& snow) {
+void Renderer::render(VTermScreenWrapper& vterm, const SnowEngine& snow, const Shoveler& shoveler) {
     out_buf_.clear();
 
     // Handle terminal state transitions before starting frame
@@ -136,11 +138,17 @@ void Renderer::render(VTermScreenWrapper& vterm, const SnowEngine& snow) {
 
     const bool alt_screen = vterm.isAltScreen();
 
+    std::fill(text_cells_.begin(), text_cells_.end(), 0);
+
     // Build composite frame: base terminal cells + snow caps + falling flakes (when not in altscreen)
     for (int r = 0; r < rows_; ++r) {
         for (int c = 0; c < cols_; ++c) {
             size_t i = static_cast<size_t>(r * cols_ + c);
             ScreenCell sc = vterm.getCell(r, c);
+
+            if (sc.is_text || sc.is_continuation || sc.style.reverse) {
+                text_cells_[i] = 1;
+            }
 
             RenderedCell rc;
             rc.utf8 = std::move(sc.utf8);
@@ -173,6 +181,7 @@ void Renderer::render(VTermScreenWrapper& vterm, const SnowEngine& snow) {
                 cont.is_continuation = true;
                 cont.style = sc.style;
                 curr_frame_[next_i] = std::move(cont);
+                text_cells_[next_i] = 1;
                 ++c;
             }
         }
@@ -202,6 +211,95 @@ void Renderer::render(VTermScreenWrapper& vterm, const SnowEngine& snow) {
                 cell.style.fg.r = config_.flakes.color.r;
                 cell.style.fg.g = config_.flakes.color.g;
                 cell.style.fg.b = config_.flakes.color.b;
+            }
+        }
+
+        // Overlay snow particles tossed by the shoveler
+        if (shoveler.isEnabled()) {
+            for (const auto& p : shoveler.thrownParticles()) {
+                int r = static_cast<int>(std::floor(p.y));
+                int c = static_cast<int>(std::floor(p.x));
+                if (r < 0 || r >= rows_ || c < 0 || c >= cols_) continue;
+
+                size_t i = static_cast<size_t>(r * cols_ + c);
+                if (text_cells_[i]) continue;
+
+                auto& cell = curr_frame_[i];
+                TermColor saved_bg = cell.style.bg;
+                cell.utf8 = snow.flakeSymbol(p.symbol_idx);
+                cell.width = 1;
+                cell.style = CellStyle{};
+                cell.style.bg = saved_bg;
+                cell.style.fg.kind = TermColor::Kind::Rgb;
+                cell.style.fg.r = config_.snow_caps.color.r;
+                cell.style.fg.g = config_.snow_caps.color.g;
+                cell.style.fg.b = config_.snow_caps.color.b;
+            }
+
+            // Overlay the subpixel half-block shoveler sprite (never overwrites terminal text)
+            for (const auto& sp : shoveler.buildSubpixelSprite()) {
+                if (sp.row < 0 || sp.row >= rows_ || sp.col < 0 || sp.col >= cols_) continue;
+                size_t i = static_cast<size_t>(sp.row * cols_ + sp.col);
+                if (text_cells_[i]) continue;
+
+                auto& cell = curr_frame_[i];
+                TermColor saved_bg = cell.style.bg;
+                cell.width = 1;
+                cell.is_continuation = false;
+                cell.style = CellStyle{};
+                cell.style.bg = saved_bg;
+
+                if (sp.has_top && sp.has_bottom) {
+                    if (sp.top_color == sp.bottom_color) {
+                        cell.utf8 = "\xE2\x96\x88"; // █
+                        cell.style.fg.kind = TermColor::Kind::Rgb;
+                        cell.style.fg.r = sp.top_color.r;
+                        cell.style.fg.g = sp.top_color.g;
+                        cell.style.fg.b = sp.top_color.b;
+                    } else {
+                        cell.utf8 = "\xE2\x96\x80"; // ▀ (fg = top, bg = bottom)
+                        cell.style.fg.kind = TermColor::Kind::Rgb;
+                        cell.style.fg.r = sp.top_color.r;
+                        cell.style.fg.g = sp.top_color.g;
+                        cell.style.fg.b = sp.top_color.b;
+                        cell.style.bg.kind = TermColor::Kind::Rgb;
+                        cell.style.bg.r = sp.bottom_color.r;
+                        cell.style.bg.g = sp.bottom_color.g;
+                        cell.style.bg.b = sp.bottom_color.b;
+                    }
+                } else if (sp.has_top) {
+                    cell.utf8 = "\xE2\x96\x80"; // ▀ (bottom transparent)
+                    cell.style.fg.kind = TermColor::Kind::Rgb;
+                    cell.style.fg.r = sp.top_color.r;
+                    cell.style.fg.g = sp.top_color.g;
+                    cell.style.fg.b = sp.top_color.b;
+                } else if (sp.has_bottom) {
+                    cell.utf8 = "\xE2\x96\x84"; // ▄ (top transparent)
+                    cell.style.fg.kind = TermColor::Kind::Rgb;
+                    cell.style.fg.r = sp.bottom_color.r;
+                    cell.style.fg.g = sp.bottom_color.g;
+                    cell.style.fg.b = sp.bottom_color.b;
+                }
+            }
+
+            // Overlay angry exclamation bubble above head
+            for (const auto& lbl : shoveler.buildExclamation()) {
+                if (lbl.row < 0 || lbl.row >= rows_ || lbl.col < 0 || lbl.col >= cols_) continue;
+                size_t i = static_cast<size_t>(lbl.row * cols_ + lbl.col);
+                if (text_cells_[i]) continue;
+
+                auto& cell = curr_frame_[i];
+                TermColor saved_bg = cell.style.bg;
+                cell.utf8 = lbl.utf8;
+                cell.width = 1;
+                cell.is_continuation = false;
+                cell.style = CellStyle{};
+                cell.style.bg = saved_bg;
+                cell.style.bold = lbl.bold ? 1 : 0;
+                cell.style.fg.kind = TermColor::Kind::Rgb;
+                cell.style.fg.r = lbl.color.r;
+                cell.style.fg.g = lbl.color.g;
+                cell.style.fg.b = lbl.color.b;
             }
         }
     }

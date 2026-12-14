@@ -43,6 +43,13 @@ public:
     const std::vector<Flake>& flakes() const { return flakes_; }
     const std::string& flakeSymbol(size_t idx) const;
 
+    // Shoveler interaction APIs
+    float columnSnowInBottom(int col, int clean_height, const std::vector<uint8_t>& text_mask) const;
+    float scoopBottomSnow(int col, int clean_height, float amount, const std::vector<uint8_t>& text_mask);
+    float fallingSnowVolume(int col_min, int col_max) const;
+    void resetFallingSnow();
+    int countFlakesInRect(int row_min, int row_max, int col_min, int col_max) const;
+
 private:
     size_t idx(int row, int col) const {
         return static_cast<size_t>(row * cols_ + col);
@@ -82,6 +89,7 @@ private:
 
     // Continuous snow height 0.0..8.0 per cell
     std::vector<float> snow_;
+    std::vector<float> falling_snow_col_;
     std::vector<Flake> flakes_;
 
     float spawn_accum_ = 0.0f;

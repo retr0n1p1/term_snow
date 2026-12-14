@@ -21,6 +21,7 @@ add_executable(snowterm
     src/pty.cpp
     src/vterm_screen.cpp
     src/snow_engine.cpp
+    src/shoveler.cpp
     src/renderer.cpp
 )
 

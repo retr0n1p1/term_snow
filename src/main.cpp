@@ -1,6 +1,7 @@
 #include "config.hpp"
 #include "pty.hpp"
 #include "renderer.hpp"
+#include "shoveler.hpp"
 #include "snow_engine.hpp"
 #include "terminal.hpp"
 #include "vterm_screen.hpp"
@@ -91,10 +92,11 @@ int main(int argc, char* argv[]) {
         pty.write(data, len);
     });
     snowterm::SnowEngine snow(rows, cols, config);
+    snowterm::Shoveler shoveler(rows, cols, config);
     snowterm::Renderer renderer(rows, cols, config);
 
     std::vector<uint8_t> text_mask;
-    renderer.render(vterm, snow);
+    renderer.render(vterm, snow, shoveler);
 
     using Clock = std::chrono::steady_clock;
     const int frame_ms = std::max(1, 1000 / config.fps); // 50 ms at 20 FPS
@@ -149,6 +151,7 @@ int main(int argc, char* argv[]) {
                     pty.resize(rows, cols);
                     vterm.resize(rows, cols);
                     snow.resize(rows, cols);
+                    shoveler.resize(rows, cols);
                     renderer.resize(rows, cols);
                     need_render = true;
                 }
@@ -233,11 +236,14 @@ int main(int argc, char* argv[]) {
                 vterm.buildTextMask(text_mask);
                 auto scrolls = vterm.consumeScrollEvents();
                 snow.update(dt, text_mask, scrolls);
+                shoveler.update(dt, snow, text_mask);
+                snow.resetFallingSnow();
                 vterm.consumeDirty();
                 need_render = true;
             } else {
                 // Alternate screen active (vim/htop): hide snow and only redraw when dirty
                 (void)vterm.consumeScrollEvents();
+                snow.resetFallingSnow();
                 if (vterm.consumeDirty()) {
                     need_render = true;
                 }
@@ -257,7 +263,7 @@ int main(int argc, char* argv[]) {
         }
 
         if (need_render) {
-            renderer.render(vterm, snow);
+            renderer.render(vterm, snow, shoveler);
         }
     }
 

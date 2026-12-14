@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.hpp"
+#include "shoveler.hpp"
 #include "snow_engine.hpp"
 #include "vterm_screen.hpp"
 
@@ -34,7 +35,7 @@ public:
     void resize(int rows, int cols);
     void invalidate() { force_full_ = true; }
 
-    void render(VTermScreenWrapper& vterm, const SnowEngine& snow);
+    void render(VTermScreenWrapper& vterm, const SnowEngine& snow, const Shoveler& shoveler);
 
 private:
     void appendSgr(std::string& buf, const CellStyle& style) const;
@@ -47,6 +48,7 @@ private:
 
     std::vector<RenderedCell> prev_frame_;
     std::vector<RenderedCell> curr_frame_;
+    std::vector<uint8_t> text_cells_;
     std::string out_buf_;
 
     bool force_full_ = true;
