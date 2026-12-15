@@ -11,11 +11,21 @@
 - Рендеринг 20 FPS через `poll()` (50 мс) с Synchronized Output (`\x1b[?2026h ... \x1b[?2026l`), дифференциальным обновлением ячеек и восстановлением позиции курсора.
 - Гибкая настройка физики и внешнего вида через JSON-конфиг.
 
-## Зависимости (Arch Linux)
+## Зависимости
+
+### Arch Linux
 
 ```bash
 sudo pacman -S base-devel cmake pkgconf libvterm nlohmann-json
 ```
+
+### macOS (Apple Silicon M1+ / Intel)
+
+```bash
+brew install cmake pkg-config libvterm nlohmann-json
+```
+
+В родном `Terminal.app` автоматически включается 256-цветный режим (так как `Terminal.app` не поддерживает 24-bit TrueColor). В iTerm2 / Ghostty / Alacritty / Kitty / WezTerm используется полный TrueColor.
 
 ## Сборка и запуск
 

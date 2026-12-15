@@ -53,6 +53,7 @@ private:
 
     bool force_full_ = true;
     int last_cursor_shape_ = -1;
+    bool use_truecolor_ = true;
 };
 
 } // namespace snowterm

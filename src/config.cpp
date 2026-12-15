@@ -8,6 +8,10 @@
 #include <iostream>
 #include <nlohmann/json.hpp>
 
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
 namespace snowterm {
 
 namespace {
@@ -28,6 +32,26 @@ std::string toLower(std::string s) {
     return s;
 }
 
+std::filesystem::path getExecutablePath() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+#ifdef __APPLE__
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    if (size > 0) {
+        std::string buf(size, '\0');
+        if (_NSGetExecutablePath(buf.data(), &size) == 0) {
+            fs::path p(buf.c_str());
+            fs::path resolved = fs::weakly_canonical(p, ec);
+            return ec ? p : resolved;
+        }
+    }
+    return {};
+#else
+    return fs::read_symlink("/proc/self/exe", ec);
+#endif
+}
+
 std::string findDefaultConfigPath() {
     namespace fs = std::filesystem;
 
@@ -36,9 +60,8 @@ std::string findDefaultConfigPath() {
     }
 
     // Check alongside the executable and its parent directory (e.g. running from build/)
-    std::error_code ec;
-    fs::path exe_path = fs::read_symlink("/proc/self/exe", ec);
-    if (!ec && !exe_path.empty()) {
+    fs::path exe_path = getExecutablePath();
+    if (!exe_path.empty()) {
         fs::path exe_dir = exe_path.parent_path();
         if (fs::exists(exe_dir / "config.json")) {
             return (exe_dir / "config.json").string();

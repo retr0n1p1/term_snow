@@ -5,11 +5,17 @@
 #include <csignal>
 #include <cstdlib>
 #include <fcntl.h>
-#include <pty.h>
 #include <pwd.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
+
+#ifdef __APPLE__
+#include <util.h>
+#else
+#include <pty.h>
+#endif
 
 namespace snowterm {
 
@@ -61,7 +67,9 @@ bool Pty::spawn(int rows, int cols, const std::vector<std::string>& command) {
         ::signal(SIGPIPE, SIG_DFL);
 
         ::setenv("TERM", "xterm-256color", 1);
-        if (!std::getenv("COLORTERM")) {
+        const char* term_prog = std::getenv("TERM_PROGRAM");
+        bool is_apple_terminal = (term_prog && std::string(term_prog) == "Apple_Terminal");
+        if (!is_apple_terminal && !std::getenv("COLORTERM")) {
             ::setenv("COLORTERM", "truecolor", 0);
         }
 

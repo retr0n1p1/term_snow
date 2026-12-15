@@ -3,9 +3,62 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <unistd.h>
 
 namespace snowterm {
+
+namespace {
+
+bool detectTrueColorSupport() {
+    if (const char* ct = std::getenv("COLORTERM")) {
+        std::string s(ct);
+        if (s.find("truecolor") != std::string::npos || s.find("24bit") != std::string::npos) {
+            return true;
+        }
+    }
+    if (const char* tp = std::getenv("TERM_PROGRAM")) {
+        if (std::string(tp) == "Apple_Terminal") {
+            return false;
+        }
+    }
+    return true;
+}
+
+uint8_t rgbToAnsi256(uint8_t r, uint8_t g, uint8_t b) {
+    static constexpr int kLevels[6] = {0, 95, 135, 175, 215, 255};
+
+    auto nearestCubeIdx = [](int v) -> int {
+        int best = 0;
+        int best_dist = std::abs(v - kLevels[0]);
+        for (int i = 1; i < 6; ++i) {
+            int d = std::abs(v - kLevels[i]);
+            if (d < best_dist) {
+                best_dist = d;
+                best = i;
+            }
+        }
+        return best;
+    };
+
+    int ri = nearestCubeIdx(r);
+    int gi = nearestCubeIdx(g);
+    int bi = nearestCubeIdx(b);
+    int cr = kLevels[ri], cg = kLevels[gi], cb = kLevels[bi];
+    int cube_dist = (r - cr) * (r - cr) + (g - cg) * (g - cg) + (b - cb) * (b - cb);
+    uint8_t cube_code = static_cast<uint8_t>(16 + 36 * ri + 6 * gi + bi);
+
+    // Compare against 24-step grayscale ramp (indices 232..255, values 8..238)
+    int avg = (static_cast<int>(r) + static_cast<int>(g) + static_cast<int>(b)) / 3;
+    int gray_idx = std::clamp((avg - 8 + 5) / 10, 0, 23);
+    int gv = 8 + gray_idx * 10;
+    int gray_dist = (r - gv) * (r - gv) + (g - gv) * (g - gv) + (b - gv) * (b - gv);
+    uint8_t gray_code = static_cast<uint8_t>(232 + gray_idx);
+
+    return (gray_dist < cube_dist) ? gray_code : cube_code;
+}
+
+} // namespace
 
 Renderer::Renderer(int rows, int cols, const Config& config)
     : rows_(std::max(1, rows)),
@@ -13,7 +66,8 @@ Renderer::Renderer(int rows, int cols, const Config& config)
       config_(config),
       prev_frame_(static_cast<size_t>(rows_ * cols_)),
       curr_frame_(static_cast<size_t>(rows_ * cols_)),
-      text_cells_(static_cast<size_t>(rows_ * cols_), 0) {
+      text_cells_(static_cast<size_t>(rows_ * cols_), 0),
+      use_truecolor_(detectTrueColorSupport()) {
     out_buf_.reserve(static_cast<size_t>(rows_ * cols_ * 16));
 }
 
@@ -59,12 +113,17 @@ void Renderer::appendSgr(std::string& buf, const CellStyle& style) const {
             buf += std::to_string(style.fg.idx);
             break;
         case TermColor::Kind::Rgb:
-            buf += ";38;2;";
-            buf += std::to_string(style.fg.r);
-            buf.push_back(';');
-            buf += std::to_string(style.fg.g);
-            buf.push_back(';');
-            buf += std::to_string(style.fg.b);
+            if (use_truecolor_) {
+                buf += ";38;2;";
+                buf += std::to_string(style.fg.r);
+                buf.push_back(';');
+                buf += std::to_string(style.fg.g);
+                buf.push_back(';');
+                buf += std::to_string(style.fg.b);
+            } else {
+                buf += ";38;5;";
+                buf += std::to_string(rgbToAnsi256(style.fg.r, style.fg.g, style.fg.b));
+            }
             break;
     }
 
@@ -76,12 +135,17 @@ void Renderer::appendSgr(std::string& buf, const CellStyle& style) const {
             buf += std::to_string(style.bg.idx);
             break;
         case TermColor::Kind::Rgb:
-            buf += ";48;2;";
-            buf += std::to_string(style.bg.r);
-            buf.push_back(';');
-            buf += std::to_string(style.bg.g);
-            buf.push_back(';');
-            buf += std::to_string(style.bg.b);
+            if (use_truecolor_) {
+                buf += ";48;2;";
+                buf += std::to_string(style.bg.r);
+                buf.push_back(';');
+                buf += std::to_string(style.bg.g);
+                buf.push_back(';');
+                buf += std::to_string(style.bg.b);
+            } else {
+                buf += ";48;5;";
+                buf += std::to_string(rgbToAnsi256(style.bg.r, style.bg.g, style.bg.b));
+            }
             break;
     }
 

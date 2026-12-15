@@ -40,8 +40,14 @@ bool Terminal::init() {
         return false;
     }
 
-    if (::pipe2(sig_pipe_, O_NONBLOCK | O_CLOEXEC) < 0) {
+    if (::pipe(sig_pipe_) < 0) {
         return false;
+    }
+    for (int fd : sig_pipe_) {
+        int fl = ::fcntl(fd, F_GETFL, 0);
+        if (fl >= 0) ::fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+        int fdfl = ::fcntl(fd, F_GETFD, 0);
+        if (fdfl >= 0) ::fcntl(fd, F_SETFD, fdfl | FD_CLOEXEC);
     }
     g_sig_write_fd = sig_pipe_[1];
 
